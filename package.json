@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "HTML 托管面板:上传 Agent 生成的 HTML,浏览器直接打开",
   "main": "server.js",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "start": "node server.js"
   },
