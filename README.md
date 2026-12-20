@@ -8,7 +8,7 @@
 
 ![Docker](https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker\&logoColor=white)
 
-![License](https://img.shields.io/badge/license-MIT-blue)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
 
 把 AI Agent 生成的 HTML 文件拖进浏览器，立刻得到可访问的链接——不用再翻面板文件管理器。
 
@@ -115,4 +115,4 @@ SETUP_TOKEN=你的口令 PORT=3000 node server.js
 
 ## 📄 License
 
-本项目基于 [MIT License](LICENSE) 开源。
+本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/the-shop/mitnc) 许可证：对所有人按 MIT 风格授权，但排除 Anthropic, PBC 及其关联方（详见 [LICENSE](LICENSE)）。
