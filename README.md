@@ -1,118 +1,108 @@
 # HTML 托管面板
 
-![Node](https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js\&logoColor=white)
+一个自托管的静态站点发布工具。把 AI Agent 生成的网页、交互报告或前端原型拖进浏览器，就能得到独立的 HTTPS 分享链接。多文件项目可以整包上传，保留脚本、样式、图片和字体的目录结构。后续更新沿用同一链接，也可以回退到上一版。
 
-![Express](https://img.shields.io/badge/express-4.x-black)
+**[Docker Compose 部署](#docker-compose-部署) · [1Panel 原地升级与回退](docs/1Panel升级.md) · [配置与上限](#配置与上限)**
 
-![WebAuthn](https://img.shields.io/badge/auth-Passkey%20%2F%20WebAuthn-4f46e5)
+## 从 Agent 成品到分享链接
 
-![Docker](https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker\&logoColor=white)
+| 手里的成品 | 发布方式 |
+| --- | --- |
+| 单个 HTML、HTM 或 SVG | 拖放、选择文件或直接粘贴文件 |
+| 包含网页和资源的文件夹 | 选择整个文件夹，或打包成 ZIP 上传 |
+| 需要构建的前端项目 | 先在本地构建，再上传 `dist/`、`build/` 或 `out/` 等静态产物 |
 
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+例如，Agent 交付了下面这份报告。直接拖入 `report/` 或上传 `report.zip`，页面就能按原路径加载图表和图片。
 
-把 AI Agent 生成的 HTML 文件拖进浏览器，立刻得到可访问的链接——不用再翻面板文件管理器。
-
-一个**单文件、零构建**的自托管 HTML 静态页托管服务：后端只有一个 `server.js`，前端页面内嵌其中，配上 Docker Compose 即可在任意 VPS / NAS 上一键跑起来。
-
-## ✨ 功能特性
-
-- **拖上去就能用**：拖拽 / 点击 / `Ctrl+V` 粘贴上传，支持多文件、`.html` / `.htm` / `.svg`
-- **秒开直链**：单文件上传后自动在新标签页打开；直链格式 `https://你的域名/f/文件名.html`，**无需登录**，方便直接分享
-- **Passkey 免密登录**：指纹 / 人脸 / Windows Hello PIN 一按即进，不用记密码；支持多设备，面板内可添加 / 查看 / 删除已注册密钥
-- **文件管理**：列表搜索、打开、复制链接、删除；中文文件名安全保留，重名自动加序号
-- **安全为先**：托管页 CSP sandbox 隔离、写接口 Origin 校验、首次注册口令闸门、内存限流、非 root 容器——已通过三轮独立安全审查（见 [security-review.md](security-review.md)）
-
-## 🚀 快速开始（Docker Compose，推荐）
-
-前置条件：一台有 Docker 的服务器 + 一个已解析的域名。**HTTPS 是必需的**（Passkey 的硬性要求，localhost 除外）。
-
-```bash
-git clone <本仓库地址>
-cd html-host-panel
+```text
+report/
+├── index.html
+├── assets/
+│   ├── chart.js
+│   └── style.css
+└── images/
+    └── cover.webp
 ```
 
-1. **编辑 `docker-compose.yml`**，把 `SETUP_TOKEN=please-change-me` 改成你自己的随机强口令（这是首次注册的闸门，防止服务刚上线被别人抢注）
-2. 生产环境建议同时在 compose 里取消注释，固定你的域名：
-   ```yaml
-   - RP_ID=html.example.com
-   - ORIGIN=https://html.example.com
-   ```
-3. 启动：
-   ```bash
-   docker compose up -d --build
-   ```
-4. 用反向代理（1Panel / Nginx Proxy Manager / Caddy 均可）把域名代理到 `http://127.0.0.1:3000` 并开启 HTTPS
-5. 浏览器打开 `https://你的域名`，输入注册口令，按系统提示录入指纹 / 人脸 / PIN——完成
+发布后，在托管列表中点「打开」预览，或点「复制链接」分享。地址形如 `https://report-2a3e56fabb0981ef.sites.example.com/`。站点名中的英文和数字用于生成前缀，纯中文名称使用 `site`，再加 16 位随机十六进制字符。
 
-## 🔧 不用 Docker（Node 直跑）
+**入口选择**优先考虑 HTML 和 HTM，只有两者都不存在时才考虑 SVG。若最浅层的 `index.html` 或 `index.htm` 只有一个，面板会自动选用。只有一个候选文件时也会自动选用。其余情况由你选择入口，再重新上传并发布。入口位于 `dist/`、`build/` 或 `out/` 时，该目录作为站点根目录。
 
-```bash
-npm install --omit=dev
-SETUP_TOKEN=你的口令 PORT=3000 node server.js
+面板只托管静态文件，不执行构建命令或后端程序。管理端使用通行密钥（Passkey）登录，各站点在独立子域名下运行。**分享链接无需登录即可访问**，发布前请移除密钥、私有配置和敏感数据。
+
+## 管理、更新与回退
+
+- **查找**　按名称或地址搜索，按单文件站点、多文件站点或旧文件筛选。
+- **更新**　点目标站点的「更新」，上传完整新版。新文件集会替换旧版，站点地址保持不变。直接上传同名成品时，可选「更新原站点」或「另建站点」。
+- **回退**　从「更多操作」选择「回退上一版」。每个站点保留当前版和上一版，回退会交换两版，再次更新会替换此前的历史版本。
+- **删除**　删除站点会同时移除两个版本，无法通过面板恢复。
+
+### 旧版兼容
+
+旧的 `/f/文件名.html`、HTM 和 SVG 直链继续使用原管理域和 CSP 沙箱，支持打开、复制链接和删除。要使用版本管理，请将源文件发布为新站点，旧链接仍指向原文件。
+
+已有部署请先阅读 [1Panel 原地升级、验收与回退](docs/1Panel升级.md)，保留原管理域、通行密钥配置和数据挂载。暂未配置 `SITES_DOMAIN` 时仍可登录并管理旧文件，新站点发布和访问功能关闭。
+
+## Docker Compose 部署
+
+准备 Docker Compose、管理域名和站点通配域名。两者开启 HTTPS，反向代理至同一个应用容器，保留原始 Host 并传递外部协议。详见 [1Panel 证书与反向代理示例](docs/1Panel升级.md#反向代理)。
+
+| 示例域名 | 用途 |
+| --- | --- |
+| `html.example.com` | 通行密钥登录、管理面板、管理 API 和旧链接 |
+| `*.sites.example.com` | 公开站点，需配置通配 DNS 和覆盖该层级的证书 |
+
+在仓库根目录创建仅管理员可读的 `.env`，将示例域名改为自己的域名。用 `openssl rand -hex 32` 生成口令并替换占位文字。
+
+```dotenv
+SETUP_TOKEN=替换为随机口令
+RP_ID=html.example.com
+ORIGIN=https://html.example.com
+SITES_DOMAIN=sites.example.com
 ```
 
-要求 Node.js ≥ 20。
-
-## ⚙️ 环境变量
-
-| 变量                 | 默认值         | 说明                             |
-| ------------------ | ----------- | ------------------------------ |
-| `PORT`             | `3000`      | 监听端口                           |
-| `SETUP_TOKEN`      | 空           | 首次注册口令；**不设则首个密钥谁都能注册，强烈建议设置** |
-| `UPLOAD_DIR`       | `./uploads` | 上传文件存放目录                       |
-| `DATA_DIR`         | `./data`    | 通行密钥凭证目录                       |
-| `RP_NAME`          | `HTML 托管面板` | 系统录入通行密钥时显示的名称                 |
-| `RP_ID` / `ORIGIN` | 自动探测        | 生产环境建议固定设置为你的域名，不依赖请求头         |
-
-## 🔐 关于通行密钥
-
-- 通行密钥**绑定域名且要求 HTTPS**（localhost 除外）。请用最终访问的域名注册；换域名后旧密钥失效，需重新注册
-- `SETUP_TOKEN` 只在**还没有任何密钥**时生效；注册完第一个密钥后，添加新设备必须先登录，口令不再使用
-- 凭证保存在 `data/credentials.json`（compose 已挂载到宿主机），删掉它等于重置所有密钥
-- Windows 上走 Windows Hello（PIN / 指纹 / 人脸）；也可以选「手机扫码」把手机当密钥用
-
-## 🛡️ 安全设计
-
-| 威胁              | 对策                                                                                     |
-| --------------- | -------------------------------------------------------------------------------------- |
-| 托管 HTML 窃取面板登录态 | `/f/` 响应带 `Content-Security-Policy: sandbox`，页面运行在独立不透明源，拿不到会话 cookie，调不动面板接口          |
-| CSRF / 跨站调用     | 面板写接口强制校验 `Origin` 必须存在且等于自身 host；cookie `HttpOnly + SameSite=Lax`，HTTPS 下自动加 `Secure` |
-| 服务上线被抢注         | `SETUP_TOKEN` 首次注册闸门，常量时间比较防时序侧信道                                                      |
-| 暴力破解 / 接口滥用     | WebAuthn 与上传接口内存限流（20 / 30 次每分钟），挑战单次使用且 5 分钟过期                                        |
-| 磁盘放大攻击          | 类型白名单 + 单文件 50MB + 单次请求 150MB 上限                                                       |
-| 容器逃逸            | 容器内以非 root 用户 `node` 运行（entrypoint 修正卷属主后立即降权）                                         |
-| 登录绕过            | 登录强制用户验证（`userVerification: required`）；会话 30 天服务端过期                                    |
-
-完整的威胁建模与三轮审计记录见 [security-review.md](security-review.md)（含修复前后的逐项验证）。
-
-## 📁 项目结构
-
-```
-├── server.js              # 全部后端逻辑 + 内嵌前端页面(单文件,零构建)
-├── package.json
-├── package-lock.json
-├── Dockerfile             # node:22-alpine,非 root 运行
-├── docker-entrypoint.sh   # 修正挂载卷属主后降权为 node
-├── docker-compose.yml
-├── LICENSE                # MIT
-├── security-review.md     # 三轮安全审查报告
-├── uploads/               # 上传文件(运行时生成,已挂载)
-└── data/                  # 通行密钥凭证(运行时生成,已挂载)
+```sh
+docker compose up -d --build
+docker compose logs --tail 50 html-host
 ```
 
-## 🧰 技术栈
+示例编排只发布宿主机的 `127.0.0.1:3000`。若反代也运行在容器内，请按网络情况改用同一 Docker 网络的服务名。确认外网无法直接访问后端端口。用最终管理地址打开登录页，输入口令创建第一个通行密钥。建议登录后在另一台设备添加备用密钥。
 
-- **后端**：Node.js + Express 4 + [SimpleWebAuthn](https://simplewebauthn.dev/) v10 + multer 2
-- **前端**：无框架、无构建——登录页与面板页直接内嵌在 `server.js` 中，nonce-based CSP
-- **部署**：Docker（`node:22-alpine`）+ Docker Compose
+也可用 Node.js 22 在项目目录执行 `npm ci`、`npm test`、`node --env-file=.env server.js`。直接执行 `npm start` 时需先导出环境变量。
 
-## ⚠️ 部署前自查清单
+## 配置与上限
 
-- [ ] `SETUP_TOKEN` 已改为随机强口令（不要留在默认值）
-- [ ] 反代已开启 HTTPS（Passkey 必需）
-- [ ] 生产环境已固定 `RP_ID` / `ORIGIN`
-- [ ] `uploads/` 与 `data/` 已挂载到宿主机（compose 默认已配置）
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | 3000 | 容器内端口，变更时同步端口映射 |
+| `UPLOAD_DIR`、`DATA_DIR` | 程序目录下的 uploads、data | 容器默认挂载到 /app/uploads、/app/data |
+| `RP_NAME` | HTML 托管面板 | 通行密钥显示名称 |
+| `SETUP_TOKEN` | 直跑时为空 | 示例编排强制设置。留空会开放首次注册 |
+| `RP_ID` | 自动探测 | 原通行密钥绑定的域名，不含协议或端口 |
+| `ORIGIN` | 自动探测 | 管理端完整来源，非标准端口需包含端口 |
+| `SITES_DOMAIN` | 空 | 站点后缀，不含星号、协议和端口。启用时必须固定上述两项，生产环境使用 HTTPS |
+| `MAX_UPLOAD_MB` | 512 | 每次站点上传的文件合计大小，单位 MiB |
+| `MAX_EXTRACTED_MB` | 2048 | 站点展开后的总大小，单位 MiB |
+| `MAX_SITE_FILES` | 10000 | 单个站点的文件数上限 |
 
-## 📄 License
+服务端接收完整请求的时限为 30 分钟。反向代理、CDN 和网关也可能限制请求大小与时间。默认 512 MiB 上传上限下，建议将管理端反代的请求体上限设为 `560m`，为表单和文件路径留出空间。磁盘还需容纳临时文件及站点版本。
 
-本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/the-shop/mitnc) 许可证：对所有人按 MIT 风格授权，但排除 Anthropic, PBC 及其关联方（详见 [LICENSE](LICENSE)）。
+管理端写请求要求 Origin 匹配。WebAuthn 接口和站点写操作分别按 IP 每分钟限制 20 次、30 次。未固定管理域的旧部署依赖请求 Host，请让反代仅转发原管理域。
+
+## 数据与备份
+
+| 默认路径 | 内容 |
+| --- | --- |
+| `data/credentials.json` | 已注册的通行密钥凭证 |
+| `uploads/.sites/` | 站点索引、版本文件及临时数据 |
+| `uploads/` 顶层 | 旧版单文件 |
+
+请同时备份 `data/` 和 `uploads/`，包含隐藏文件。每套数据只运行一个实例，重启后需要重新登录。首次注册口令只用于创建第一把通行密钥，之后添加设备需要先登录。凭证文件损坏时请恢复正确备份，切勿删除文件排障。
+
+## 可选浏览器测试
+
+完整源码仓库包含 `scripts/check-browser.js`。在本地安装 Edge，令 `NODE_PATH` 指向包含 `playwright` 的 node_modules 目录，在项目根目录执行 `node scripts/check-browser.js`。脚本使用临时数据目录和本地测试端口。程序更新 ZIP 不含测试脚本，生产环境无需安装浏览器。
+
+## 许可证
+
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
